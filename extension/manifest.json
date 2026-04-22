@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "fake-network practice automator",
+  "version": "0.1.0",
+  "description": "Educational Chrome MV3 extension that automates clicks on a LOCAL fake-network site only. Not for use on real sites.",
+  "permissions": [
+    "tabs",
+    "storage",
+    "scripting",
+    "alarms"
+  ],
+  "host_permissions": [
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost/profile/*",
+        "http://127.0.0.1/profile/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "fake-network practice automator"
+  },
+  "options_page": "options.html",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
