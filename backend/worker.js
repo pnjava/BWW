@@ -56,8 +56,24 @@ const worker = new Worker(QUEUE_NAME, processJob, {
 worker.on('completed', (job, ret) => {
   console.log('[worker] completed', job.id, '→', ret.status);
 });
+// Fires for every retry as well as final failure. We only write a CSV
+// row once all attempts are exhausted, so a single URL contributes at
+// most one row whether it succeeded after a retry or gave up.
 worker.on('failed', (job, err) => {
-  console.error('[worker] failed', job?.id, err.message);
+  if (!job) return;
+  const attemptsMade = job.attemptsMade;
+  const attemptsMax  = job.opts.attempts || 1;
+  console.error(`[worker] failed ${job.id} attempt ${attemptsMade}/${attemptsMax}: ${err.message}`);
+  if (attemptsMade >= attemptsMax) {
+    console.error('[worker] all attempts exhausted for', job.data.url);
+    appendResult(RESULTS_PATH, {
+      url: job.data.url,
+      name: '',
+      title: '',
+      status: 'failed',
+      timestamp: new Date().toISOString()
+    });
+  }
 });
 worker.on('ready', () => {
   console.log('[worker] ready, listening for jobs on', QUEUE_NAME);

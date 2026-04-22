@@ -13,12 +13,28 @@ const express = require('express');
 const multer = require('multer');
 const path = require('path');
 const crypto = require('crypto');
+const { createBullBoard } = require('@bull-board/api');
+const { BullMQAdapter } = require('@bull-board/api/bullMQAdapter');
+const { ExpressAdapter } = require('@bull-board/express');
 const { campaignQueue } = require('./queue');
 const { readProfilesCsv } = require('./csv-utils');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
 const DAILY_LIMIT = Number(process.env.DAILY_LIMIT || 10);
+
+// Mount bull-board at /admin/queues so a human can watch the queue live.
+// It shows waiting/active/completed/failed jobs, the exact data payload
+// we enqueued, retry attempts, and full error stacks when something
+// fails. Much easier to learn queue behaviour from than a JSON status
+// endpoint.
+const boardAdapter = new ExpressAdapter();
+boardAdapter.setBasePath('/admin/queues');
+createBullBoard({
+  queues: [new BullMQAdapter(campaignQueue)],
+  serverAdapter: boardAdapter
+});
+app.use('/admin/queues', boardAdapter.getRouter());
 
 // Multer writes uploads to disk so we can re-use csv-utils.readProfilesCsv
 // rather than re-implementing CSV parsing on a buffer.
@@ -29,8 +45,12 @@ app.use(express.json());
 // Simple root — remind the operator what this service is for.
 app.get('/', (_req, res) => {
   res.type('text').send(
-    'fake-network backend — POST /campaign/start (multipart field "file") or GET /campaign/status\n' +
-    'Educational only. Targets http://localhost:3000/profile/* on the local fake-network server.\n'
+    'fake-network backend — educational only.\n' +
+    '  POST /campaign/start     multipart "file" field with profiles.csv\n' +
+    '  GET  /campaign/status    {completed, pending, failed}\n' +
+    '  POST /campaign/pause     pause queue\n' +
+    '  POST /campaign/resume    resume queue\n' +
+    '  GET  /admin/queues       bull-board dashboard (live queue viewer)\n'
   );
 });
 
@@ -106,4 +126,5 @@ app.post('/campaign/resume', async (_req, res) => {
 app.listen(PORT, () => {
   console.log(`[server] listening on http://localhost:${PORT}`);
   console.log(`[server] daily limit: ${DAILY_LIMIT} jobs per run`);
+  console.log(`[server] bull-board: http://localhost:${PORT}/admin/queues`);
 });

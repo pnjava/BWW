@@ -12,6 +12,7 @@ const $start    = document.getElementById('start');
 const $pause    = document.getElementById('pause');
 const $reset    = document.getElementById('reset');
 const $options  = document.getElementById('options');
+const $download = document.getElementById('download');
 
 // Sends a typed message to the background worker and returns the reply.
 // Wrapping this avoids a lot of Promise-boilerplate at call sites.
@@ -63,6 +64,44 @@ $reset.addEventListener('click', async () => {
 
 $options.addEventListener('click', () => {
   chrome.runtime.openOptionsPage();
+});
+
+// Builds a CSV from the results array in background storage and triggers
+// a download. We use a Blob URL + a synthetic <a download> click instead
+// of chrome.downloads on purpose: the Blob approach needs zero extra
+// permissions, which keeps the learning surface small. If you later want
+// custom save paths or download progress, switch to chrome.downloads
+// (add "downloads" to manifest permissions, then
+// `chrome.downloads.download({url, filename})`).
+function resultsToCsv(results) {
+  const header = 'url,name,title,status,timestamp';
+  const esc = v => {
+    const s = String(v ?? '');
+    if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  };
+  const rows = results.map(r =>
+    [r.url, esc(r.name), esc(r.title), r.status, r.timestamp].join(',')
+  );
+  return [header, ...rows].join('\n') + '\n';
+}
+
+$download.addEventListener('click', async () => {
+  const s = await send('status');
+  if (!s || !s.ok) return;
+  const csv = resultsToCsv(s.results || []);
+  console.log('[popup] downloading', (s.results || []).length, 'rows');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `results-${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 refresh();

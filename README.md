@@ -70,3 +70,58 @@ Both versions read the same `profiles.csv` and append to the same
 - Each run caps at **10 actions** (configurable).
 - Random delay of **3–7 seconds** between actions (configurable).
 - Both versions support pause / resume.
+
+## Observability: bull-board
+
+Once the backend is running, visit **`http://localhost:4000/admin/queues`**.
+You get a live view of every job: waiting / active / completed / failed,
+full payload, retry attempts, and stack traces on failure. This is the
+fastest way to build intuition for how BullMQ behaves under retries and
+backoff.
+
+## Retry demo (BullMQ attempts + exponential backoff)
+
+`fake-network` exposes a `/profile/flaky/:id` route that returns HTTP 500
+roughly 50% of the time. Use it to watch retries:
+
+1. Create a flaky CSV:
+   ```
+   echo "url" > flaky.csv
+   for i in 1 2 3 4 5; do
+     echo "http://localhost:3000/profile/flaky/$i" >> flaky.csv
+   done
+   ```
+2. Start backend + worker, then submit:
+   ```
+   curl -F file=@flaky.csv http://localhost:4000/campaign/start
+   ```
+3. Open `http://localhost:4000/admin/queues`. Jobs that fail on the
+   first attempt sit in **Delayed** for ~2s (the exponential backoff
+   from `backend/queue.js`), then re-enter **Active**. If the second
+   attempt wins, the job moves to **Completed**; otherwise it moves to
+   **Failed** and the worker writes a single `failed` row to
+   `results.csv` (see the `failed` event handler in `backend/worker.js`).
+
+`attempts` and `backoff` are configured centrally in `backend/queue.js`
+under `defaultJobOptions`.
+
+## Tests
+
+Unit tests for the CSV helpers live under `backend/__tests__/`:
+
+```
+cd backend && npm test
+```
+
+They cover header creation, comma/quote escaping, and multi-row
+appends. Small pure-I/O helpers are a good first place to grow a test
+suite from.
+
+## Download results.csv from the extension
+
+The extension popup has a **Download results.csv** button that builds a
+Blob from the in-memory results array (in `chrome.storage.local`) and
+triggers a browser download. No extra manifest permission required —
+we deliberately avoid `chrome.downloads` here to keep the permission
+surface small. See the comment in `extension/popup.js` for the upgrade
+path if you want custom save paths or download progress.

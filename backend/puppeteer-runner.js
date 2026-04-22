@@ -48,12 +48,22 @@ async function visitProfile(url) {
   const page = await browser.newPage();
   try {
     console.log('[puppeteer] goto', url);
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 });
+    const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 });
 
-    // Wait for the selectors we care about. If any are missing we bail
-    // with 'failed' rather than throwing — the queue treats throws as
-    // retryable, which is not what we want for "page did not have a
-    // Connect button".
+    // Distinguish two kinds of "bad" outcome:
+    //
+    //   a) Server says "try again" (5xx, timeout, network flake). Throw
+    //      so BullMQ counts this as a failure and retries with backoff.
+    //      This is what /profile/flaky/* is built to demo.
+    //
+    //   b) Server says "this page is fine, but there is no Connect
+    //      button here" (404 profile, or the selectors are missing).
+    //      Return 'failed' so the job is marked complete and we move
+    //      on — retrying would just hit the same missing element.
+    if (response && response.status() >= 500) {
+      throw new Error(`upstream ${response.status()} — retryable`);
+    }
+
     const nameEl  = await page.$('[data-test="profile-name"]');
     const titleEl = await page.$('[data-test="profile-title"]');
     const btn     = await page.$('[data-test="connect-btn"]');

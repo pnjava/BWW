@@ -61,6 +61,25 @@ app.get('/profile/:id', (req, res) => {
   res.type('html').send(renderProfilePage(profile));
 });
 
+// Flaky profile route — deliberately fails ~50% of the time with a 500
+// error. Use this to watch BullMQ retries in bull-board: hit
+// /profile/flaky/1, and the worker will retry with exponential backoff
+// (attempts=2, delay=2s — see backend/queue.js). When the retry wins
+// the job flips green in the "Completed" tab.
+app.get('/profile/flaky/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const profile = PROFILES.find(p => p.id === id);
+  if (!profile) {
+    return res.status(404).send('<h1>404 — no such fake profile</h1>');
+  }
+  if (Math.random() < 0.5) {
+    console.log(`[fake-network] flaky profile ${id} → 500 (for retry demo)`);
+    return res.status(500).send('<h1>500 — flaky, try again</h1>');
+  }
+  console.log(`[fake-network] flaky profile ${id} → 200`);
+  res.type('html').send(renderProfilePage(profile));
+});
+
 // Receives "Connect" button clicks from the client-side JS on the profile
 // page. Kept intentionally trivial: we just log it and echo back success.
 // Real automation learners can watch this log to confirm their code worked.
