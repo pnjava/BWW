@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>fake-network automator</title>
+  <style>
+    body { font-family: system-ui, sans-serif; width: 260px; padding: 12px; margin: 0; }
+    h1 { font-size: 14px; margin: 0 0 8px; }
+    .counter { font-size: 24px; font-weight: 700; text-align: center; margin: 8px 0; }
+    .row { display: flex; gap: 6px; margin-top: 6px; }
+    button { flex: 1; padding: 6px 0; cursor: pointer; }
+    textarea { width: 100%; box-sizing: border-box; height: 70px; font-family: monospace; font-size: 11px; }
+    .status { font-size: 12px; color: #555; margin-top: 6px; }
+    .notice { background: #fff4cc; border: 1px solid #e6d37a; padding: 6px 8px; border-radius: 4px; font-size: 11px; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <div class="notice">Local practice only — targets fake-network on localhost.</div>
+  <h1>fake-network automator</h1>
+
+  <label style="font-size:12px;">URLs (one per line)</label>
+  <textarea id="urls" placeholder="http://localhost:3000/profile/1&#10;http://localhost:3000/profile/2"></textarea>
+
+  <div class="counter"><span id="counter">0/0</span> completed</div>
+  <div class="status">status: <span id="status">idle</span> · failed: <span id="failed">0</span></div>
+
+  <div class="row">
+    <button id="start">Start</button>
+    <button id="pause">Pause</button>
+    <button id="reset">Reset</button>
+  </div>
+  <div class="row">
+    <button id="options" style="flex:1;">Open options</button>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

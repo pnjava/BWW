@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>{{NAME}} · fake-network</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; color: #222; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 24px; box-shadow: 0 1px 4px rgba(0,0,0,.05); }
+    .avatar { width: 96px; height: 96px; border-radius: 50%; background: #e6e6e6; display: inline-block; vertical-align: middle; margin-right: 16px; }
+    .meta { display: inline-block; vertical-align: middle; }
+    button { margin-top: 20px; padding: 10px 18px; border: 0; border-radius: 6px; background: #0a66c2; color: white; font-weight: 600; cursor: pointer; }
+    button[disabled] { background: #4a7fb3; cursor: default; }
+    .filler { height: 1200px; background: linear-gradient(#fafafa, #ececec); margin-top: 40px; border-radius: 8px; padding: 12px; color: #888; }
+    .notice { background: #fff4cc; border: 1px solid #e6d37a; padding: 8px 12px; border-radius: 6px; font-size: 13px; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <div class="notice">
+    <strong>fake-network</strong> — local sandbox for automation practice.
+    This is not a real person or real service.
+  </div>
+
+  <div class="card" data-test="profile-card" data-profile-id="{{ID}}">
+    <div class="avatar" aria-hidden="true"></div>
+    <div class="meta">
+      <h1 data-test="profile-name">{{NAME}}</h1>
+      <p data-test="profile-title">{{TITLE}}</p>
+    </div>
+    <div>
+      <button data-test="connect-btn" id="connect-btn">Connect</button>
+      <span data-test="connect-status" id="connect-status" style="margin-left:12px; color:#2a7a2a;"></span>
+    </div>
+  </div>
+
+  <div class="filler">
+    (Scrollable filler so automation code can practice scrolling 200px before
+    it interacts with the Connect button.)
+  </div>
+
+  <script>
+    // Wired up client-side so automation can observe a real DOM change after
+    // the click — the button label flips and a status span is populated.
+    document.getElementById('connect-btn').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      const status = document.getElementById('connect-status');
+      btn.disabled = true;
+      btn.textContent = 'Pending';
+      try {
+        const id = document.querySelector('[data-test="profile-card"]').dataset.profileId;
+        const res = await fetch('/api/connect/' + id, { method: 'POST' });
+        const body = await res.json();
+        status.textContent = body.ok ? 'Request sent' : 'Error';
+        btn.setAttribute('data-test-state', 'connected');
+      } catch (_err) {
+        status.textContent = 'Error';
+        btn.disabled = false;
+        btn.textContent = 'Connect';
+      }
+    });
+  </script>
+</body>
+</html>

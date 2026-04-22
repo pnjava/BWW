@@ -1,0 +1,13 @@
+{
+  "name": "fake-network",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local fake social network used as an automation target. NOT a real site.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
